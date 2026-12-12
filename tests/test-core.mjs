@@ -78,7 +78,7 @@ test('片段时间解析、裁剪、过滤和同类合并', () => {
     ad(50, 61.9, 0.9, 'sponsor', '不足12秒短提及'),
     ad(65, 82, 0.79),
     ad('01:30', '01:45', 0.85),
-    ad(165, 225, 0.9), ad(0, 118, 0.99),
+    ad(165, 225, 0.9), ad(0, 155, 0.99),
     ad('01:90', '01:50'), ad(undefined, 16), ad(42, 60, 1.1), ad(52, 70, 1, 'other'),
   ];
   // 单独 6 秒一句带过致谢必须被默认 12 秒阈值过滤
@@ -89,8 +89,9 @@ test('片段时间解析、裁剪、过滤和同类合并', () => {
   ]);
   assert.equal(new Set(actual.map(item => item.id)).size, actual.length);
   assert.equal(Core.normalizeAndMergeSegments([ad(0, 88)], 89).length, 1);
-  assert.equal(Core.normalizeAndMergeSegments([ad(0, 65)], 100).length, 1);
-  assert.equal(Core.normalizeAndMergeSegments([ad(0, 30), ad(33, 70)], 100).length, 0);
+  // 3 分钟短视频后半段 70% 恰饭应保留，超过 85% 整片误标才拦截
+  assert.equal(Core.normalizeAndMergeSegments([ad(60, 200)], 200).length, 1);
+  assert.equal(Core.normalizeAndMergeSegments([ad(0, 80), ad(82, 185)], 200).length, 0);
   const raw = Core.normalizeAndMergeSegments(candidates, 180, { minConfidence: 0, minDuration: 4, merge: false });
   assert.ok(raw.some(item => item.confidence === 0.79));
   assert.ok(raw.some(item => item.category === 'selfpromo'));
@@ -160,12 +161,15 @@ test('Base URL 拼接和提示词简介开关', () => {
   assert.equal(Core.normalizeApiUrl('https://api.deepseek.com/v1/'), 'https://api.deepseek.com/v1/chat/completions');
   assert.equal(Core.normalizeApiUrl('http://localhost:11434/v1/chat/completions/'), 'http://localhost:11434/v1/chat/completions');
   assert.throws(() => Core.normalizeApiUrl('file:///a'));
-  const info = { title: '视频', desc: '字'.repeat(401), duration: 72.1 };
+  const info = { title: '视频', desc: '字'.repeat(401), pinnedComment: '领券链接 https://b23.tv/cm-test', duration: 72.1 };
   const messages = Core.buildPromptMessages(info, '[1.0] 示例', { sendDescription: false });
   assert.equal(messages[0].role, 'system');
   assert.match(messages[1].content, /视频总时长：72\.1 秒/);
   assert.doesNotMatch(messages[1].content, /视频简介/);
-  assert.match(Core.buildPromptMessages(info, '', { sendDescription: true })[1].content, /视频简介：字{400}\n/);
+  assert.doesNotMatch(messages[1].content, /UP主置顶评论/);
+  const withMeta = Core.buildPromptMessages(info, '', { sendDescription: true })[1].content;
+  assert.match(withMeta, /视频简介：字{400}\n/);
+  assert.match(withMeta, /UP主置顶评论：领券链接 https:\/\/b23\.tv\/cm-test\n/);
 });
 
 test('切分 P 抛弃旧 manifest，列表沿用活动视频而非初始视频', () => {

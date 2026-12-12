@@ -5,7 +5,7 @@
   const Registry = globalThis.SkipADAdapters;
   const { CATEGORY_LABEL } = Core;
   const SETTINGS_KEY = 'skipad_settings_v1';
-  const CACHE_KEY = 'skipad_cache_v2';
+  const CACHE_KEY = 'skipad_cache_v3';
   const DEFAULT_SETTINGS = Object.freeze({
     baseUrl: '', apiKey: '', model: '',
     enabled: true, autoSkip: true, sponsor: true, selfpromo: true, sendDescription: true,
@@ -421,12 +421,17 @@
           if (captionVersion !== observedCaptions) { started = false; scheduleRefresh(); }
           return;
         }
-        subtitleInfo = { language: Core.cleanText(transcript.language || info.subtitleLabel) || '未知', count: lines.length };
+        subtitleInfo = {
+          language: Core.cleanText(transcript.language || info.subtitleLabel) || '未知',
+          count: lines.length,
+          hasPinned: Boolean(Core.cleanText(transcript.pinnedComment)),
+        };
+        const promptInfo = { ...info, pinnedComment: transcript.pinnedComment || '' };
         const chunks = Core.chunkSubtitles(lines);
         const rawResults = [];
         for (let i = 0; i < chunks.length; i++) {
           setStatus('analyzing', `AI 分析中（${i + 1}/${chunks.length}）`);
-          const text = await chatCompletion(platform, config, Core.buildPromptMessages(info, chunks[i], config));
+          const text = await chatCompletion(platform, config, Core.buildPromptMessages(promptInfo, chunks[i], config));
           if (!active()) return;
           const parsed = Core.extractJsonFromLlmText(text, null);
           if (!parsed) throw new Error(`第 ${i + 1} 块未返回有效的广告 JSON`);
@@ -715,7 +720,9 @@
       if (!panel || panel.shade.hidden || panel.current.hidden) return;
       const heading = element('h3', '', identity?.title || '当前视频');
       const summary = element('div', 'skipad-summary');
-      const source = subtitleInfo ? `字幕 ${subtitleInfo.language} · 共 ${subtitleInfo.count} 句` : '字幕来源待确认';
+      const source = subtitleInfo
+        ? `字幕 ${subtitleInfo.language} · 共 ${subtitleInfo.count} 句${subtitleInfo.hasPinned ? ' · 含置顶评论线索' : ''}`
+        : '字幕来源待确认';
       const site = adapter ? `当前站点：${adapter.name}` : '未适配站点';
       const ids = identity?.metaText || (identity ? `视频 ID：${identity.id}` : '正在读取视频身份');
       summary.append(heading, element('p', '', site));

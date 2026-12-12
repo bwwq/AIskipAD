@@ -150,7 +150,26 @@
     return { language: cleanText(track.lan || track.lan_doc) || '未知', lines };
   }
 
+  async function fetchPinnedComment(info, ctx) {
+    if (!info.aid) return '';
+    try {
+      const response = await ctx.fetch(`${API}/x/v2/reply/main?type=1&oid=${encodeURIComponent(info.aid)}&mode=3&ps=1`, {
+        credentials: 'include', timeout: 4000,
+      });
+      if (!response.ok) return '';
+      const json = await response.json();
+      const message = json?.data?.top?.upper?.content?.message || json?.data?.top_replies?.[0]?.content?.message || '';
+      return cleanText(message).slice(0, 500);
+    } catch { return ''; }
+  }
+
   async function getSubtitles(info, ctx) {
+    const pinnedPromise = fetchPinnedComment(info, ctx);
+    const attachPinned = async transcript => {
+      if (!transcript) return null;
+      const pinnedComment = await pinnedPromise;
+      return pinnedComment ? { ...transcript, pinnedComment } : transcript;
+    };
     let track = intercepted(info, ctx);
     let expired;
     if (!track) {
@@ -161,13 +180,13 @@
     if (track) {
       try {
         const transcript = await loadSubtitleBody(track, ctx);
-        if (Core.subtitleLines(transcript.lines).length) return transcript;
+        if (Core.subtitleLines(transcript.lines).length) return attachPinned(transcript);
       } catch { /* 播放器缓存的字幕链接可能已经过期。 */ }
       expired = track.subtitle_url;
     }
     if (!ctx.active()) return null;
     track = await activeSubtitle(info, ctx, expired);
-    return track && ctx.active() ? loadSubtitleBody(track, ctx) : null;
+    return track && ctx.active() ? attachPinned(await loadSubtitleBody(track, ctx)) : null;
   }
 
   const progress = [
