@@ -66,6 +66,10 @@ test('模型 JSON 对象、代码块、夹杂说明、顶层数组和错误容�
   assert.equal(Core.extractJsonFromLlmText('{"segments":[{"start":11,"end":22}]', null), null);
   assert.equal(Core.extractJsonFromLlmText('接口未给出 JSON', null), null);
   assert.deepEqual(own(Core.extractJsonFromLlmText('[]', null)), []);
+  const unescapedReason = '{"segments":[{"start":120,"end":185,"category":"sponsor","confidence":0.95,"reason":"章节标题明确标注"恰饭时间""}]}';
+  assert.deepEqual(own(Core.extractJsonFromLlmText(unescapedReason)), [
+    { start: 120, end: 185, category: 'sponsor', confidence: 0.95, reason: "章节标题明确标注'恰饭时间'" },
+  ]);
 });
 
 test('片段时间解析、裁剪、过滤和同类合并', () => {
@@ -171,15 +175,18 @@ test('Base URL 拼接和提示词简介开关', () => {
   assert.match(withMeta, /视频简介：字{400}\n/);
   assert.match(withMeta, /UP主置顶评论：领券链接 https:\/\/b23\.tv\/cm-test\n/);
   const danmakuPrompt = Core.buildPromptMessages({ ...info, sourceKind: 'danmaku' }, '[75.0] 甲方来了', { sendDescription: true });
-  assert.match(danmakuPrompt[0].content, /弹幕识别硬插广告规则/);
+  assert.match(danmakuPrompt[0].content, /117工程/);
   assert.match(danmakuPrompt[1].content, /按时间分桶的弹幕/);
-  const parsedDm = own(Core.parseBilibiliDanmakuXml('<i ><d p="76.5,1,25,16777215,0,0,0,0">甲方来了 &amp; 恭喜接广</d><d p="78.2,1,25,16777215,0,0,0,0">恭喜接广</d><d p="78.8,1,25,16777215,0,0,0,0">恭喜接广</d></i>'));
+  const chapterList = [{ from: 0, to: 120, content: '外观开箱' }, { from: 120, to: 185, content: '恰饭时间' }];
+  const chapterPrompt = Core.buildPromptMessages({ ...info, chapters: chapterList, sourceKind: 'chapters' }, '', { sendDescription: true });
+  assert.match(chapterPrompt[1].content, /02:00-03:05 \/ 120-185s.*恰饭时间/);
+  const parsedDm = own(Core.parseBilibiliDanmakuXml('<i><d p="76.5,1,25,16777215,0,0,0,0">甲方来了 &amp; 恭喜接广</d><d p="78.2,1,25,16777215,0,0,0,0">普通吐槽</d><d p="78.8,1,25,16777215,0,0,0,0">117工程 2:30</d></i>'));
   assert.equal(parsedDm.length, 3);
   assert.equal(parsedDm[0].content, '甲方来了 & 恭喜接广');
-  const buckets = own(Core.formatDanmakuBuckets(parsedDm));
+  const buckets = own(Core.formatDanmakuBuckets(parsedDm, { maxPerBucket: 2 }));
   assert.equal(buckets.length, 1);
   assert.equal(buckets[0].from, 75);
-  assert.match(buckets[0].content, /恭喜接广\(x2\)/);
+  assert.match(buckets[0].content, /^117工程 2:30 \| 甲方来了/);
 });
 
 test('切分 P 抛弃旧 manifest，列表沿用活动视频而非初始视频', () => {

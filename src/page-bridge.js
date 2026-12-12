@@ -40,17 +40,24 @@
       if (typeof raw !== 'string' || !raw.trim() || raw.length > 4_000_000) return;
       let entry = { ...info, text: raw };
       if (site === 'bilibili') {
-        const tracks = JSON.parse(raw)?.data?.subtitle?.subtitles;
-        if (!Array.isArray(tracks)) return;
+        const data = JSON.parse(raw)?.data;
+        const tracks = Array.isArray(data?.subtitle?.subtitles) ? data.subtitle.subtitles : [];
         const safeTracks = tracks.slice(0, 100).flatMap(track => {
           const subtitle_url = text(track?.subtitle_url, 4000);
           return subtitle_url ? [{ subtitle_url, lan: text(track.lan, 50), lan_doc: text(track.lan_doc, 100) }] : [];
         });
-        if (!safeTracks.length) return;
-        entry = { ...info, tracks: safeTracks };
+        const points = Array.isArray(data?.view_points) ? data.view_points : [];
+        const safeChapters = points.slice(0, 200).flatMap(point => {
+          const from = Number(point?.from);
+          const to = Number(point?.to);
+          const content = text(point?.content, 120).trim();
+          return Number.isFinite(from) && Number.isFinite(to) && to > from && content ? [{ from, to, content }] : [];
+        });
+        if (!safeTracks.length && !safeChapters.length) return;
+        entry = { ...info, tracks: safeTracks, chapters: safeChapters };
       }
       const key = `${info.id}:${info.language}:${info.kind ?? ''}`;
-      const signature = entry.text ?? JSON.stringify(entry.tracks);
+      const signature = entry.text ?? JSON.stringify({ t: entry.tracks, c: entry.chapters });
       const previous = captured.get(key);
       if (signature === previous?.signature) return;
       captured.delete(key);

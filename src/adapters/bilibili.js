@@ -96,9 +96,34 @@
     return info.key ? { ...info, id, captionKey: info.cid, metaText: `${id} / CID ${info.cid} · P${info.p}` } : null;
   }
 
+  const chaptersByCid = Core.createLruCache(40);
+
+  function extractChapters(points) {
+    if (!Array.isArray(points)) return [];
+    return points.slice(0, 200).flatMap(point => {
+      const from = Number(point?.from);
+      const to = Number(point?.to);
+      const content = cleanText(point?.content).slice(0, 120);
+      return Number.isFinite(from) && Number.isFinite(to) && to > from && content ? [{ from, to, content }] : [];
+    });
+  }
+
+  function rememberChapters(cid, points) {
+    const list = extractChapters(points);
+    if (cid && list.length) chaptersByCid.set(String(cid), list);
+    return list;
+  }
+
+  function currentChapters(cid, ctx) {
+    const captured = ctx.getCaptions(cid)[0]?.chapters;
+    if (Array.isArray(captured) && captured.length) return captured;
+    return chaptersByCid.get(String(cid)) || [];
+  }
+
   function intercepted(info, ctx, expired) {
-    const tracks = ctx.getCaptions(info.cid)[0]?.tracks;
-    return Core.selectBestBilibiliSubtitle(tracks?.filter(track => track?.subtitle_url !== expired));
+    const entry = ctx.getCaptions(info.cid)[0];
+    if (Array.isArray(entry?.chapters) && entry.chapters.length) rememberChapters(info.cid, entry.chapters);
+    return Core.selectBestBilibiliSubtitle(entry?.tracks?.filter(track => track?.subtitle_url !== expired));
   }
 
   async function activeSubtitle(info, ctx, expired) {
@@ -108,6 +133,7 @@
     let unsignedError;
     try {
       unsigned = await fetchJson(ctx, endpoint + new URLSearchParams(params), 'include');
+      if (unsigned?.code === 0) rememberChapters(info.cid, unsigned.data?.view_points);
       const track = unsigned?.code === 0 && Core.selectBestBilibiliSubtitle(unsigned.data?.subtitle?.subtitles);
       if (track && track.subtitle_url !== expired) return track;
       if (track && track.subtitle_url === expired) unsigned = null;
@@ -129,6 +155,7 @@
         mixinKey = null;
         throw new Error(`B站字幕接口 ${signed?.code ?? '未知'} · ${cleanText(signed?.message) || '请求失败'}`);
       }
+      rememberChapters(info.cid, signed.data?.view_points);
       return intercepted(info, ctx, expired) || Core.selectBestBilibiliSubtitle(signed.data?.subtitle?.subtitles);
     } catch (error) {
       const late = intercepted(info, ctx, expired);
@@ -182,10 +209,15 @@
 
   async function getSubtitles(info, ctx) {
     const pinnedPromise = fetchPinnedComment(info, ctx);
-    const attachPinned = async transcript => {
+    const attachMeta = async transcript => {
       if (!transcript) return null;
       const pinnedComment = await pinnedPromise;
-      return pinnedComment ? { ...transcript, pinnedComment } : transcript;
+      const chapters = currentChapters(info.cid, ctx);
+      return {
+        ...transcript,
+        ...(pinnedComment ? { pinnedComment } : {}),
+        ...(chapters.length ? { chapters } : {}),
+      };
     };
     let track = intercepted(info, ctx);
     let expired;
@@ -197,7 +229,7 @@
     if (track) {
       try {
         const transcript = await loadSubtitleBody(track, ctx);
-        if (Core.subtitleLines(transcript.lines).length) return attachPinned(transcript);
+        if (Core.subtitleLines(transcript.lines).length) return attachMeta(transcript);
       } catch { /* 播放器缓存的字幕链接可能已经过期。 */ }
       expired = track.subtitle_url;
     }
@@ -205,11 +237,18 @@
     track = await activeSubtitle(info, ctx, expired);
     if (track && ctx.active()) {
       const transcript = await loadSubtitleBody(track, ctx);
-      if (Core.subtitleLines(transcript.lines).length) return attachPinned(transcript);
+      if (Core.subtitleLines(transcript.lines).length) return attachMeta(transcript);
     }
     if (!ctx.active()) return null;
     // 无可用字幕时，降级拉取该分 P 弹幕池与置顶评论做时间轴分析。
-    return attachPinned(await loadDanmakuFallback(info, ctx));
+    const danmaku = await loadDanmakuFallback(info, ctx);
+    if (danmaku) return attachMeta(danmaku);
+    // 既无字幕也无足够弹幕时，若 UP 主打了视频分段章节，仍可基于章节识别明确标出的恰饭段。
+    const chapters = currentChapters(info.cid, ctx);
+    if (chapters.length) {
+      return attachMeta({ language: '视频分段', sourceKind: 'chapters', lines: chapters });
+    }
+    return null;
   }
 
   const progress = [

@@ -5,7 +5,7 @@
   const Registry = globalThis.SkipADAdapters;
   const { CATEGORY_LABEL } = Core;
   const SETTINGS_KEY = 'skipad_settings_v1';
-  const CACHE_KEY = 'skipad_cache_v3';
+  const CACHE_KEY = 'skipad_cache_v4';
   const DEFAULT_SETTINGS = Object.freeze({
     baseUrl: '', apiKey: '', model: '',
     enabled: true, autoSkip: true, sponsor: true, selfpromo: true, sendDescription: true,
@@ -421,14 +421,21 @@
           if (captionVersion !== observedCaptions) { started = false; scheduleRefresh(); }
           return;
         }
+        const chapters = Array.isArray(transcript?.chapters) ? transcript.chapters : [];
         subtitleInfo = {
           language: Core.cleanText(transcript.language || info.subtitleLabel) || '未知',
           count: lines.length,
           sourceKind: transcript.sourceKind || 'subtitle',
           hasPinned: Boolean(Core.cleanText(transcript.pinnedComment)),
+          chapterCount: chapters.length,
         };
-        const promptInfo = { ...info, pinnedComment: transcript.pinnedComment || '', sourceKind: subtitleInfo.sourceKind };
-        const chunks = Core.chunkSubtitles(lines);
+        const promptInfo = {
+          ...info,
+          pinnedComment: transcript.pinnedComment || '',
+          chapters,
+          sourceKind: subtitleInfo.sourceKind,
+        };
+        const chunks = subtitleInfo.sourceKind === 'chapters' ? [''] : Core.chunkSubtitles(lines);
         const rawResults = [];
         for (let i = 0; i < chunks.length; i++) {
           setStatus('analyzing', `AI 分析中（${i + 1}/${chunks.length}）`);
@@ -721,9 +728,17 @@
       if (!panel || panel.shade.hidden || panel.current.hidden) return;
       const heading = element('h3', '', identity?.title || '当前视频');
       const summary = element('div', 'skipad-summary');
-      const source = subtitleInfo
-        ? `${subtitleInfo.sourceKind === 'danmaku' ? '弹幕兜底' : `字幕 ${subtitleInfo.language}`} · 共 ${subtitleInfo.count} ${subtitleInfo.sourceKind === 'danmaku' ? '段时间桶' : '句'}${subtitleInfo.hasPinned ? ' · 含置顶评论线索' : ''}`
+      const sourceLabel = subtitleInfo
+        ? subtitleInfo.sourceKind === 'chapters'
+          ? `视频分段 · 共 ${subtitleInfo.chapterCount || subtitleInfo.count} 段章节`
+          : subtitleInfo.sourceKind === 'danmaku'
+            ? `弹幕兜底 · 共 ${subtitleInfo.count} 段时间桶`
+            : `字幕 ${subtitleInfo.language} · 共 ${subtitleInfo.count} 句`
         : '字幕来源待确认';
+      const sourceExtras = subtitleInfo
+        ? `${subtitleInfo.sourceKind !== 'chapters' && subtitleInfo.chapterCount ? ` · 含 ${subtitleInfo.chapterCount} 段章节` : ''}${subtitleInfo.hasPinned ? ' · 含置顶评论线索' : ''}`
+        : '';
+      const source = sourceLabel + sourceExtras;
       const site = adapter ? `当前站点：${adapter.name}` : '未适配站点';
       const ids = identity?.metaText || (identity ? `视频 ID：${identity.id}` : '正在读取视频身份');
       summary.append(heading, element('p', '', site));
