@@ -69,26 +69,30 @@ test('模型 JSON 对象、代码块、夹杂说明、顶层数组和错误容�
 });
 
 test('片段时间解析、裁剪、过滤和同类合并', () => {
-  const ad = (start, end, confidence = 0.8, category = 'sponsor', reason = '') => ({ start, end, confidence, category, reason });
+  const ad = (start, end, confidence = 0.85, category = 'sponsor', reason = '') => ({ start, end, confidence, category, reason });
   const candidates = [
-    ad(-15, 9, 0.8, 'sponsor', '片头口播'),
+    ad(-15, 9, 0.85, 'sponsor', '片头口播'),
     ad(12, '00:00:22', 0.94, 'sponsor', '优惠券'),
-    ad(17, 25, 0.85, 'selfpromo', '群聊'),
-    ad(50, 54.99), ad(65, 78, 0.69),
-    ad('01:30', '01:41', 0.81),
-    ad(170, 225, 0.9), ad(0, 118, 0.99),
-    ad('01:90', '01:50'), ad(undefined, 16), ad(42, 48, 1.1), ad(52, 58, 1, 'other'),
+    ad(17, 32, 0.85, 'selfpromo', '群聊'),
+    ad(14, 20, 0.92, 'sponsor', '一句带过致谢'),
+    ad(50, 61.9, 0.9, 'sponsor', '不足12秒短提及'),
+    ad(65, 82, 0.79),
+    ad('01:30', '01:45', 0.85),
+    ad(165, 225, 0.9), ad(0, 118, 0.99),
+    ad('01:90', '01:50'), ad(undefined, 16), ad(42, 60, 1.1), ad(52, 70, 1, 'other'),
   ];
-  const actual = own(Core.normalizeAndMergeSegments(candidates, 180, { minConfidence: 0.7, selfpromo: false }));
+  // 单独 6 秒一句带过致谢必须被默认 12 秒阈值过滤
+  assert.equal(Core.normalizeAndMergeSegments([ad(14, 20, 0.92, 'sponsor', '提到P社提前试玩')], 600).length, 0);
+  const actual = own(Core.normalizeAndMergeSegments(candidates, 180, { minConfidence: 0.8, selfpromo: false }));
   assert.deepEqual(actual.map(({ start, end, confidence, reason }) => [start, end, confidence, reason]), [
-    [0, 22, 0.94, '片头口播；优惠券'], [90, 101, 0.81, ''], [170, 180, 0.9, ''],
+    [0, 22, 0.94, '片头口播；优惠券；一句带过致谢'], [90, 105, 0.85, ''], [165, 180, 0.9, ''],
   ]);
   assert.equal(new Set(actual.map(item => item.id)).size, actual.length);
   assert.equal(Core.normalizeAndMergeSegments([ad(0, 88)], 89).length, 1);
   assert.equal(Core.normalizeAndMergeSegments([ad(0, 65)], 100).length, 1);
   assert.equal(Core.normalizeAndMergeSegments([ad(0, 30), ad(33, 70)], 100).length, 0);
-  const raw = Core.normalizeAndMergeSegments(candidates, 180, { minConfidence: 0, merge: false });
-  assert.ok(raw.some(item => item.confidence === 0.69));
+  const raw = Core.normalizeAndMergeSegments(candidates, 180, { minConfidence: 0, minDuration: 4, merge: false });
+  assert.ok(raw.some(item => item.confidence === 0.79));
   assert.ok(raw.some(item => item.category === 'selfpromo'));
 });
 
@@ -342,7 +346,7 @@ test('注册中心优先级、SPA 路由、域名选择和动态注册', () => {
 test('本地缓存清空后拒绝旧会话回写，设置的连接默认均为空', async () => {
   const Engine = context.SkipADEngine;
   const settings = Engine.settingsFrom();
-  assert.deepEqual([settings.baseUrl, settings.apiKey, settings.model, settings.minConfidence], ['', '', '', 0.7]);
+  assert.deepEqual([settings.baseUrl, settings.apiKey, settings.model, settings.minConfidence], ['', '', '', 0.8]);
   const saved = new Map();
   const store = Engine.createResultStore({ get: key => saved.get(key), set: (key, value) => saved.set(key, value) });
   const key = 'my-entry';

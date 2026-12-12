@@ -5,11 +5,11 @@
   const Registry = globalThis.SkipADAdapters;
   const { CATEGORY_LABEL } = Core;
   const SETTINGS_KEY = 'skipad_settings_v1';
-  const CACHE_KEY = 'skipad_cache_v1';
+  const CACHE_KEY = 'skipad_cache_v2';
   const DEFAULT_SETTINGS = Object.freeze({
     baseUrl: '', apiKey: '', model: '',
     enabled: true, autoSkip: true, sponsor: true, selfpromo: true, sendDescription: true,
-    minConfidence: 0.7, genericDomains: Object.freeze([]),
+    minConfidence: 0.8, genericDomains: Object.freeze([]),
   });
   const PRESETS = [
     ['DeepSeek', 'https://api.deepseek.com', 'deepseek-flash'],
@@ -32,7 +32,7 @@
       const value = stored?.[key];
       if (typeof value === typeof DEFAULT_SETTINGS[key] && value != null) settings[key] = value;
     }
-    settings.minConfidence = Number.isFinite(settings.minConfidence) ? Math.max(0, Math.min(1, settings.minConfidence)) : 0.7;
+    settings.minConfidence = Number.isFinite(settings.minConfidence) ? Math.max(0, Math.min(1, settings.minConfidence)) : 0.8;
     settings.genericDomains = Object.freeze(Registry.normalizeDomains(settings.genericDomains));
     return Object.freeze(settings);
   }
@@ -432,7 +432,7 @@
           if (!parsed) throw new Error(`第 ${i + 1} 块未返回有效的广告 JSON`);
           for (const item of parsed) rawResults.push(item);
         }
-        const raw = Core.normalizeAndMergeSegments(rawResults, duration || info.duration, { minConfidence: 0, merge: false });
+        const raw = Core.normalizeAndMergeSegments(rawResults, duration || info.duration, { minConfidence: 0, minDuration: 4, merge: false });
         result = { raw, cached: false };
         if (cached) void platform.cache({ action: 'set', key, version: cached.version, record: { raw, subtitleInfo } }).catch(() => {});
         applyResult();
@@ -557,6 +557,7 @@
       dismissToast();
       const automatic = type === 'skip';
       const node = element('div', 'skipad-toast');
+      node.dataset.category = segment.category;
       const title = `${automatic ? '已跳过' : '可跳过'}${CATEGORY_LABEL[segment.category]} ${range(segment)}`;
       node.append(element('strong', '', title));
       if (segment.reason) node.append(element('p', '', segment.reason));
@@ -674,7 +675,7 @@
       dialog.setAttribute('aria-modal', 'true');
       dialog.setAttribute('aria-label', 'SkipAD 广告跳过设置');
       const header = element('header', 'skipad-header');
-      const close = button('×', () => togglePanel(false));
+      const close = button('×', () => togglePanel(false), 'skipad-button skipad-close-icon');
       close.setAttribute('aria-label', '关闭设置');
       header.append(element('h2', '', 'SkipAD'), close);
       const nav = element('nav', 'skipad-tabs');
@@ -720,23 +721,27 @@
       summary.append(heading, element('p', '', site));
       if (adapter) summary.append(element('p', '', ids), element('p', '', source));
       const message = blocked && adapter ? '正在播放站内贴片广告，已暂停跳过' : status.text;
-      summary.append(element('p', 'skipad-current-status', message));
-      const rerun = button('重新用 AI 识别', () => { if (playbackIsCurrent()) void analyze(true); });
+      const statusEl = element('p', 'skipad-current-status', message);
+      statusEl.dataset.status = blocked && adapter ? 'waiting' : status.kind;
+      summary.append(statusEl);
+      const rerun = button('重新用 AI 识别', () => { if (playbackIsCurrent()) void analyze(true); }, 'skipad-button skipad-rerun');
       rerun.disabled = !identity || !duration || blocked || !settings.enabled || !configured(settings) || status.kind === 'analyzing';
       const list = element('ul', 'skipad-results');
       for (const segment of blocked ? [] : segments) {
         const ignored = controller.ignoredIds.has(segment.id);
         const item = element('li', 'skipad-result');
-        const line = element('div', 'skipad-actions');
+        item.dataset.category = segment.category;
+        if (ignored) item.classList.add('skipad-result-ignored');
+        const line = element('div', 'skipad-result-head');
         const label = element('span', 'skipad-category', CATEGORY_LABEL[segment.category]);
         label.dataset.category = segment.category;
-        line.append(element('strong', '', range(segment)), label,
-          element('span', 'skipad-muted', `${Math.round(segment.confidence * 100)}% 置信度`));
+        line.append(element('strong', 'skipad-time', range(segment)), label,
+          element('span', 'skipad-muted skipad-conf', `${Math.round(segment.confidence * 100)}%`));
         item.append(line);
         if (segment.reason) item.append(element('p', '', segment.reason));
         const actions = element('div', 'skipad-actions');
-        actions.append(button('跳至起点', () => jumpToSegment(segment)),
-          button(ignored ? '本轮恢复' : '本轮忽略', () => ignoreOrRestore(segment)));
+        actions.append(button('跳至起点', () => jumpToSegment(segment), 'skipad-button skipad-ghost'),
+          button(ignored ? '本轮恢复' : '本轮忽略', () => ignoreOrRestore(segment), 'skipad-button skipad-ghost'));
         item.append(actions);
         list.append(item);
       }
@@ -795,14 +800,14 @@
       row.append(element('span', '', label), input);
       return row;
     }
-    const presets = element('div', 'skipad-actions');
+    const presets = element('div', 'skipad-actions skipad-presets');
     for (const [name, url, model] of PRESETS) {
       presets.append(button(name, () => {
         if (fields.baseUrl.value !== url) fields.apiKey.value = '';
         fields.baseUrl.value = url;
         fields.model.value = model;
         updateKeyHint();
-      }));
+      }, 'skipad-button skipad-chip'));
     }
     const urlRow = field('baseUrl', 'Base URL');
     fields.baseUrl.placeholder = 'https://api.example.com/v1';
