@@ -1,0 +1,78 @@
+.skipad-position { position: relative; }
+.skipad-overlay { position: absolute; top: 50%; left: 0; right: 0; transform: translateY(-50%);
+  height: 4px; margin: 0; padding: 0; list-style: none; pointer-events: none; z-index: 3; }
+.skipad-overlay.skipad-fill-track { top: 0; transform: none; height: 100%; }
+.skipad-overlay.skipad-generic-track { top: auto; bottom: 0; transform: none; }
+.skipad-segment, .skipad-category { --skipad-segment: #ff4d4f; }
+.skipad-segment[data-category="selfpromo"], .skipad-category[data-category="selfpromo"] { --skipad-segment: #faad14; }
+.skipad-segment { position: absolute; top: 0; height: 100%; border-radius: 2px; box-sizing: border-box;
+  background: var(--skipad-segment); pointer-events: none; }
+.skipad-segment.skipad-ignored { opacity: .55; background: transparent; border: 1px dashed var(--skipad-segment); }
+.skipad-control.bpx-player-ctrl-btn { appearance: none; border: 0; background: none; color: inherit;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: auto; min-width: 36px;
+  padding: 0 5px; cursor: pointer; font: inherit; font-size: 12px; font-weight: 650; }
+.skipad-control.ytp-button { display: inline-flex; justify-content: center; align-items: center; gap: 3px;
+  width: 48px; height: 100%; vertical-align: top; font: 650 13px system-ui, sans-serif; color: white; }
+.skipad-control.skipad-generic-control { position: absolute; z-index: 4; right: 12px; top: 12px; display: inline-flex;
+  align-items: center; gap: 4px; border: 1px solid #ffffff40; border-radius: 6px; padding: 5px 8px;
+  font: 650 13px system-ui, sans-serif; color: white; background: #182334e8; cursor: pointer; }
+.skipad-badge { color: #aab0ba; font-size: 9px; min-width: 8px; text-align: center; }
+.skipad-control[data-status="found"] .skipad-badge { color: #fff; background: #df474a; border-radius: 20px; padding: 2px 4px; line-height: 1; }
+.skipad-control[data-status="error"] .skipad-badge { color: #ff6769; font-size: 12px; }
+.skipad-control[data-status="clean"] .skipad-badge { color: #5ad68b; }
+.skipad-control[data-status="analyzing"] .skipad-badge { color: #53c8ff; animation: skipad-pulse .9s ease-in-out infinite alternate; }
+@keyframes skipad-pulse { to { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .skipad-control .skipad-badge { animation: none !important; } }
+.skipad-shade, .skipad-toast, .skipad-settings-page { font: 14px/1.5 system-ui, "Microsoft YaHei", sans-serif;
+  color: #f4f5f8; text-align: left; color-scheme: dark; }
+.skipad-toast { position: absolute; right: 16px; bottom: 68px; z-index: 80; max-width: min(360px, calc(100% - 32px));
+  box-sizing: border-box; padding: 12px 34px 12px 14px; border: 1px solid #ffffff25; border-radius: 10px;
+  background: #17202ded; backdrop-filter: blur(12px); box-shadow: 0 6px 24px #0005; pointer-events: auto; }
+.skipad-toast p, .skipad-result p { margin: 6px 0; color: #c8d1de; overflow-wrap: anywhere; }
+.skipad-toast > .skipad-actions { margin-top: 8px; }
+.skipad-toast .skipad-close { position: absolute; top: 5px; right: 5px; padding: 1px 7px; border-color: transparent; background: transparent; }
+.skipad-shade[hidden], .skipad-panel-body[hidden], .skipad-config[hidden],
+.skipad-switch[hidden], .skipad-frame-fallback[hidden] { display: none; }
+.skipad-shade { position: fixed; inset: 0; z-index: 2147483646; display: grid; place-items: center;
+  padding: 14px; box-sizing: border-box; background: #080e18a8; }
+.skipad-dialog { width: min(560px, 100%); max-height: 100%; overflow: auto; overscroll-behavior: contain;
+  background: #192331; border: 1px solid #38465a; border-radius: 14px; box-shadow: 0 20px 80px #0008; }
+.skipad-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px 6px; }
+.skipad-header h2 { color: inherit; font-size: 20px; margin: 0; }
+.skipad-tabs, .skipad-actions { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
+.skipad-tabs { padding: 4px 20px 12px; border-bottom: 1px solid #344054; }
+.skipad-tabs [aria-pressed="true"] { background: #153c52; border-color: #338ab0; color: #b7ecff; }
+.skipad-panel-body { padding: 16px 20px 20px; }
+.skipad-button { appearance: none; font: inherit; font-size: 13px; cursor: pointer; color: #f4f5f8; padding: 5px 9px;
+  border: 1px solid #48566b; border-radius: 6px; background: #263449; }
+.skipad-button:hover { background: #354964; }
+.skipad-button:focus-visible, .skipad-control:focus-visible, .skipad-field input:focus-visible { outline: 2px solid #53c8ff; outline-offset: 2px; }
+.skipad-button:disabled { opacity: .48; cursor: default; }
+.skipad-primary { background: #007da9; border-color: #1a9bc5; color: white; }
+.skipad-primary:hover { background: #086e92; }
+.skipad-settings { display: grid; gap: 10px; }
+.skipad-field { display: grid; gap: 4px; color: #e9eef6; }
+.skipad-field input { font: inherit; width: 100%; min-width: 0; box-sizing: border-box; color: #fff; accent-color: #38bdf8; }
+.skipad-field input:not([type="range"]) { border: 1px solid #48566b; border-radius: 6px; background: #101925; padding: 6px 9px; }
+.skipad-key { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 7px; }
+.skipad-settings > .skipad-button { justify-self: start; }
+.skipad-rules { display: grid; gap: 6px; border-top: 1px solid #344054; padding-top: 10px; }
+.skipad-switch { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.skipad-switch input { accent-color: #38bdf8; margin: 0; }
+.skipad-note { color: #b6ddf5; margin: 0; overflow-wrap: anywhere; }
+.skipad-note:empty, .skipad-results:empty { display: none; }
+.skipad-summary h3 { margin: 0 0 4px; color: inherit; font-size: 15px; overflow-wrap: anywhere; }
+.skipad-summary p { margin: 3px 0; color: #acb9cb; overflow-wrap: anywhere; }
+.skipad-summary .skipad-current-status { margin: 6px 0 10px; color: #8ed8f5; }
+.skipad-results { display: grid; gap: 8px; list-style: none; padding: 0; margin: 12px 0 0; }
+.skipad-result { border: 1px solid #344054; border-radius: 8px; padding: 10px; background: #111b28; }
+.skipad-result > .skipad-actions:last-child { margin-top: 7px; }
+.skipad-category { font-size: 12px; color: var(--skipad-segment); border: 1px solid currentColor; padding: 0 5px; border-radius: 4px; }
+.skipad-muted { color: #acb9cb; font-size: 12px; }
+.skipad-sites { border-top: 1px solid #344054; padding-top: 10px; }
+.skipad-sites h3 { color: inherit; font-size: 14px; margin: 0 0 4px; }
+.skipad-adapter-list { color: #c8d1de; margin: 4px 0 10px; padding-left: 19px; }
+.skipad-settings-frame { display: block; width: 100%; height: min(66vh, 570px); border: 0; }
+.skipad-frame-fallback { margin: 12px 20px; }
+.skipad-settings-page { margin: 0; background: #192331; }
+.skipad-settings-page.skipad-standalone { max-width: 600px; margin: 16px auto; }

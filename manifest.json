@@ -1,0 +1,44 @@
+{
+  "manifest_version": 3,
+  "name": "SkipAD",
+  "version": "1.0.0",
+  "description": "用 AI 识别视频字幕中的商业赞助与自我推广，标记进度并自动跳过。",
+  "minimum_chrome_version": "111",
+  "permissions": ["storage"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "src/background.js" },
+  "icons": { "128": "icons/icon-128.png" },
+  "action": {
+    "default_title": "SkipAD - 打开 AI 广告跳过设置",
+    "default_icon": { "128": "icons/icon-128.png" }
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.bilibili.com/*", "https://www.youtube.com/*"],
+      "world": "MAIN",
+      "run_at": "document_start",
+      "js": ["src/page-bridge.js"]
+    },
+    {
+      "matches": ["<all_urls>"],
+      "world": "ISOLATED",
+      "run_at": "document_start",
+      "css": ["src/styles.css"],
+      "js": [
+        "src/core.js",
+        "src/adapters/registry.js",
+        "src/adapters/bilibili.js",
+        "src/adapters/youtube.js",
+        "src/adapters/generic-html5.js",
+        "src/engine.js",
+        "src/content.js"
+      ]
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["src/settings.html", "src/styles.css"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}
