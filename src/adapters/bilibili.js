@@ -163,6 +163,23 @@
     } catch { return ''; }
   }
 
+  async function loadDanmakuFallback(info, ctx) {
+    if (!info.cid) return null;
+    const url = `https://comment.bilibili.com/${encodeURIComponent(info.cid)}.xml`;
+    let xml = '';
+    try {
+      const response = await ctx.fetch(url, { credentials: 'omit', timeout: 5000 });
+      if (response.ok) xml = await response.text();
+    } catch { /* 跨域受限时尝试扩展/油猴通道。 */ }
+    if (!xml && ctx.active()) {
+      try { xml = await ctx.requestSubtitle(url); } catch { return null; }
+    }
+    const rawItems = Core.parseBilibiliDanmakuXml(xml);
+    if (rawItems.length < 15) return null;
+    const lines = Core.formatDanmakuBuckets(rawItems);
+    return lines.length ? { language: '弹幕时间轴', sourceKind: 'danmaku', lines } : null;
+  }
+
   async function getSubtitles(info, ctx) {
     const pinnedPromise = fetchPinnedComment(info, ctx);
     const attachPinned = async transcript => {
@@ -186,7 +203,13 @@
     }
     if (!ctx.active()) return null;
     track = await activeSubtitle(info, ctx, expired);
-    return track && ctx.active() ? attachPinned(await loadSubtitleBody(track, ctx)) : null;
+    if (track && ctx.active()) {
+      const transcript = await loadSubtitleBody(track, ctx);
+      if (Core.subtitleLines(transcript.lines).length) return attachPinned(transcript);
+    }
+    if (!ctx.active()) return null;
+    // 无可用字幕时，降级拉取该分 P 弹幕池与置顶评论做时间轴分析。
+    return attachPinned(await loadDanmakuFallback(info, ctx));
   }
 
   const progress = [

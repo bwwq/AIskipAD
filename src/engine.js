@@ -424,9 +424,10 @@
         subtitleInfo = {
           language: Core.cleanText(transcript.language || info.subtitleLabel) || '未知',
           count: lines.length,
+          sourceKind: transcript.sourceKind || 'subtitle',
           hasPinned: Boolean(Core.cleanText(transcript.pinnedComment)),
         };
-        const promptInfo = { ...info, pinnedComment: transcript.pinnedComment || '' };
+        const promptInfo = { ...info, pinnedComment: transcript.pinnedComment || '', sourceKind: subtitleInfo.sourceKind };
         const chunks = Core.chunkSubtitles(lines);
         const rawResults = [];
         for (let i = 0; i < chunks.length; i++) {
@@ -721,7 +722,7 @@
       const heading = element('h3', '', identity?.title || '当前视频');
       const summary = element('div', 'skipad-summary');
       const source = subtitleInfo
-        ? `字幕 ${subtitleInfo.language} · 共 ${subtitleInfo.count} 句${subtitleInfo.hasPinned ? ' · 含置顶评论线索' : ''}`
+        ? `${subtitleInfo.sourceKind === 'danmaku' ? '弹幕兜底' : `字幕 ${subtitleInfo.language}`} · 共 ${subtitleInfo.count} ${subtitleInfo.sourceKind === 'danmaku' ? '段时间桶' : '句'}${subtitleInfo.hasPinned ? ' · 含置顶评论线索' : ''}`
         : '字幕来源待确认';
       const site = adapter ? `当前站点：${adapter.name}` : '未适配站点';
       const ids = identity?.metaText || (identity ? `视频 ID：${identity.id}` : '正在读取视频身份');

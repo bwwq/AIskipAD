@@ -170,6 +170,16 @@ test('Base URL 拼接和提示词简介开关', () => {
   const withMeta = Core.buildPromptMessages(info, '', { sendDescription: true })[1].content;
   assert.match(withMeta, /视频简介：字{400}\n/);
   assert.match(withMeta, /UP主置顶评论：领券链接 https:\/\/b23\.tv\/cm-test\n/);
+  const danmakuPrompt = Core.buildPromptMessages({ ...info, sourceKind: 'danmaku' }, '[75.0] 甲方来了', { sendDescription: true });
+  assert.match(danmakuPrompt[0].content, /弹幕识别硬插广告规则/);
+  assert.match(danmakuPrompt[1].content, /按时间分桶的弹幕/);
+  const parsedDm = own(Core.parseBilibiliDanmakuXml('<i ><d p="76.5,1,25,16777215,0,0,0,0">甲方来了 &amp; 恭喜接广</d><d p="78.2,1,25,16777215,0,0,0,0">恭喜接广</d><d p="78.8,1,25,16777215,0,0,0,0">恭喜接广</d></i>'));
+  assert.equal(parsedDm.length, 3);
+  assert.equal(parsedDm[0].content, '甲方来了 & 恭喜接广');
+  const buckets = own(Core.formatDanmakuBuckets(parsedDm));
+  assert.equal(buckets.length, 1);
+  assert.equal(buckets[0].from, 75);
+  assert.match(buckets[0].content, /恭喜接广\(x2\)/);
 });
 
 test('切分 P 抛弃旧 manifest，列表沿用活动视频而非初始视频', () => {
